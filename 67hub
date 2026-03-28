@@ -1,0 +1,59 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TradeEvent = ReplicatedStorage:WaitForChild("TradeEvent")
+
+-- Store active trades
+local trades = {}
+
+-- Start a trade
+TradeEvent.OnServerEvent:Connect(function(player, action, targetPlayer)
+	if action == "Request" and targetPlayer then
+		trades[player] = {
+			target = targetPlayer,
+			accepted = false
+		}
+		
+		trades[targetPlayer] = {
+			target = player,
+			accepted = false
+		}
+		
+		TradeEvent:FireClient(targetPlayer, "IncomingRequest", player)
+	end
+	
+	-- Accept trade
+	if action == "Accept" then
+		local trade = trades[player]
+		if not trade then return end
+		
+		trade.accepted = true
+		
+		local other = trade.target
+		if trades[other] and trades[other].accepted then
+			-- COMPLETE TRADE HERE (add your item swap logic)
+			
+			print("Trade completed between", player.Name, "and", other.Name)
+			
+			trades[player] = nil
+			trades[other] = nil
+			
+			TradeEvent:FireClient(player, "Complete")
+			TradeEvent:FireClient(other, "Complete")
+		end
+	end
+	
+	-- Cancel trade
+	if action == "Cancel" then
+		local trade = trades[player]
+		if not trade then return end
+		
+		local other = trade.target
+		
+		trades[player] = nil
+		if trades[other] then
+			trades[other] = nil
+			TradeEvent:FireClient(other, "Cancelled")
+		end
+		
+		TradeEvent:FireClient(player, "Cancelled")
+	end
+end)
